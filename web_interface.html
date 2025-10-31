@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Summarizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .controls {
+            text-align: center;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            text-align: center;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .status.recording {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            color: white;
+        }
+
+        .status.stopped {
+            background: linear-gradient(45deg, #2ecc71, #27ae60);
+            color: white;
+        }
+
+        .transcript {
+            max-height: 400px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #e9ecef;
+        }
+
+        .summary {
+            background: #e8f5e8;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #2ecc71;
+        }
+
+        .action-items {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .action-item {
+            background: white;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border-left: 3px solid #007bff;
+        }
+
+        .decisions {
+            background: #d1ecf1;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #17a2b8;
+        }
+
+        .decision {
+            background: white;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .export-buttons {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .export-btn {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            margin: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .export-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 Meeting Summarizer</h1>
+            <p>Real-time meeting transcription and AI-powered summarization</p>
+        </div>
+
+        <div class="status" id="status">
+            <h3>Ready to start meeting</h3>
+            <p>Click "Start Meeting" to begin recording and transcription</p>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="duration">00:00</div>
+                <div class="stat-label">Duration</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="actionCount">0</div>
+                <div class="stat-label">Action Items</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="decisionCount">0</div>
+                <div class="stat-label">Decisions</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="startBtn" onclick="startMeeting()">Start Meeting</button>
+            <button class="btn" id="stopBtn" onclick="stopMeeting()" disabled>Stop Meeting</button>
+            <button class="btn" id="exportBtn" onclick="exportData()" disabled>Export Data</button>
+        </div>
+
+        <div class="export-buttons">
+            <button class="export-btn" onclick="exportAsJSON()">Export as JSON</button>
+            <button class="export-btn" onclick="exportAsText()">Export as Text</button>
+        </div>
+
+        <div class="main-content">
+            <div class="card">
+                <h3>📝 Live Transcript</h3>
+                <div class="transcript" id="transcript">
+                    <p>Transcript will appear here as the meeting progresses...</p>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📊 Meeting Summary</h3>
+                <div class="summary" id="summary">
+                    <p>Summary will be generated in real-time...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="card">
+                <h3>✅ Action Items</h3>
+                <div class="action-items" id="actionItems">
+                    <p>Action items will be extracted automatically...</p>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🎯 Decisions</h3>
+                <div class="decisions" id="decisions">
+                    <p>Key decisions will be highlighted here...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let isRecording = false;
+        let startTime = null;
+        let durationInterval = null;
+
+        // WebSocket connection
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws`;
+            
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = function() {
+                console.log('WebSocket connected');
+            };
+            
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+            
+            ws.onclose = function() {
+                console.log('WebSocket disconnected');
+                setTimeout(connectWebSocket, 5000); // Reconnect after 5 seconds
+            };
+        }
+
+        function handleWebSocketMessage(data) {
+            switch(data.type) {
+                case 'meeting_started':
+                    updateStatus('recording', 'Meeting started - Recording in progress');
+                    document.getElementById('startBtn').disabled = true;
+                    document.getElementById('stopBtn').disabled = false;
+                    isRecording = true;
+                    startTime = new Date();
+                    startDurationTimer();
+                    break;
+                    
+                case 'meeting_stopped':
+                    updateStatus('stopped', 'Meeting ended - Final summary generated');
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('stopBtn').disabled = true;
+                    document.getElementById('exportBtn').disabled = false;
+                    isRecording = false;
+                    stopDurationTimer();
+                    break;
+                    
+                case 'status_update':
+                    updateStats(data.data);
+                    break;
+            }
+        }
+
+        async function startMeeting() {
+            try {
+                const response = await fetch('/meeting/start', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({})
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Meeting started:', data);
+                } else {
+                    throw new Error('Failed to start meeting');
+                }
+            } catch (error) {
+                console.error('Error starting meeting:', error);
+                alert('Failed to start meeting. Please check your microphone permissions.');
+            }
+        }
+
+        async function stopMeeting() {
+            try {
+                const response = await fetch('/meeting/stop', {
+                    method: 'POST'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Meeting stopped:', data);
+                    updateMeetingData(data);
+                } else {
+                    throw new Error('Failed to stop meeting');
+                }
+            } catch (error) {
+                console.error('Error stopping meeting:', error);
+                alert('Failed to stop meeting.');
+            }
+        }
+
+        async function exportData() {
+            try {
+                const response = await fetch('/meeting/data');
+                if (response.ok) {
+                    const data = await response.json();
+                    updateMeetingData(data);
+                }
+            } catch (error) {
+                console.error('Error fetching meeting data:', error);
+            }
+        }
+
+        async function exportAsJSON() {
+            try {
+                const response = await fetch('/meeting/export', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ format: 'json' })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    downloadFile(data.data, 'meeting_data.json', 'application/json');
+                }
+            } catch (error) {
+                console.error('Error exporting JSON:', error);
+            }
+        }
+
+        async function exportAsText() {
+            try {
+                const response = await fetch('/meeting/export', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ format: 'text' })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    downloadFile(data.data, 'meeting_summary.txt', 'text/plain');
+                }
+            } catch (error) {
+                console.error('Error exporting text:', error);
+            }
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function updateStatus(type, message) {
+            const statusEl = document.getElementById('status');
+            statusEl.className = `status ${type}`;
+            statusEl.innerHTML = `<h3>${message}</h3>`;
+        }
+
+        function updateStats(data) {
+            document.getElementById('actionCount').textContent = data.action_items_count || 0;
+            document.getElementById('decisionCount').textContent = data.decisions?.length || 0;
+        }
+
+        function updateMeetingData(data) {
+            // Update transcript
+            if (data.transcript) {
+                document.getElementById('transcript').innerHTML = 
+                    `<pre>${data.transcript}</pre>`;
+            }
+            
+            // Update summary
+            if (data.summary) {
+                document.getElementById('summary').innerHTML = 
+                    `<p>${data.summary}</p>`;
+            }
+            
+            // Update action items
+            if (data.action_items && data.action_items.length > 0) {
+                const actionItemsHtml = data.action_items.map(item => 
+                    `<div class="action-item">
+                        <strong>${item.task || 'Task'}</strong>
+                        ${item.owner ? `<br><small>Owner: ${item.owner}</small>` : ''}
+                        ${item.due_date ? `<br><small>Due: ${item.due_date}</small>` : ''}
+                    </div>`
+                ).join('');
+                document.getElementById('actionItems').innerHTML = actionItemsHtml;
+            }
+            
+            // Update decisions
+            if (data.decisions && data.decisions.length > 0) {
+                const decisionsHtml = data.decisions.map(decision => 
+                    `<div class="decision">${decision}</div>`
+                ).join('');
+                document.getElementById('decisions').innerHTML = decisionsHtml;
+            }
+            
+            updateStats(data);
+        }
+
+        function startDurationTimer() {
+            durationInterval = setInterval(() => {
+                if (startTime) {
+                    const now = new Date();
+                    const duration = Math.floor((now - startTime) / 1000);
+                    const minutes = Math.floor(duration / 60);
+                    const seconds = duration % 60;
+                    document.getElementById('duration').textContent = 
+                        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+            }, 1000);
+        }
+
+        function stopDurationTimer() {
+            if (durationInterval) {
+                clearInterval(durationInterval);
+                durationInterval = null;
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            connectWebSocket();
+            
+            // Check for existing meeting data
+            exportData();
+        });
+    </script>
+</body>
+</html>
